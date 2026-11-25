@@ -10,12 +10,14 @@ readonly class TypeConfig
 
 	/**
 	 * @param array<class-string, object> $options
+	 * @param array<array-key, ConversionStrategy> $keyConversionStrategies conversion strategies of single keys of the
+	 *     outermost array shape; the values under the other keys and the shapes nested in it use $conversionStrategy
 	 */
 	public function __construct(
 		public ?ConversionStrategy $conversionStrategy = null,
 		public ?ClassMapperProvider $classMapperProvider = null,
-		public ?TypeHierarchyConfig $hierarchyConfig = null,
 		public array $options = [],
+		public array $keyConversionStrategies = [],
 	)
 	{
 	}
@@ -38,8 +40,8 @@ readonly class TypeConfig
 		return new self(
 			$conversionStrategy,
 			$this->classMapperProvider,
-			$this->hierarchyConfig,
 			$this->options,
+			$this->keyConversionStrategies,
 		);
 	}
 
@@ -48,8 +50,8 @@ readonly class TypeConfig
 		return new self(
 			$this->conversionStrategy,
 			$objectMapperProvider,
-			$this->hierarchyConfig,
 			$this->options,
+			$this->keyConversionStrategies,
 		);
 	}
 
@@ -61,21 +63,21 @@ readonly class TypeConfig
 		return new self(
 			$this->conversionStrategy,
 			$this->classMapperProvider,
-			$this->hierarchyConfig,
 			$options,
+			$this->keyConversionStrategies,
 		);
 	}
 
 	/**
-	 * @param array<string, TypeConfig|array<string, TypeConfig|mixed[]>> $values
+	 * @param array<array-key, ConversionStrategy> $keyConversionStrategies
 	 */
-	public function withHierarchy(array $values): TypeConfig
+	public function withKeyConversionStrategies(array $keyConversionStrategies): TypeConfig
 	{
 		return new self(
 			$this->conversionStrategy,
 			$this->classMapperProvider,
-			TypeHierarchyConfig::fromArray($values),
 			$this->options,
+			$keyConversionStrategies,
 		);
 	}
 

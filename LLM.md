@@ -105,6 +105,16 @@ $processor = TypeSchemaProcessor::createDefault(
 );
 ```
 
+A single key of the outermost array shape can use its own strategy, e.g. a path placeholder merged into a JSON body.
+The whole value under that key uses it; the other keys and the shapes nested in the outermost one do not:
+
+```php
+$config = new TypeConfig(
+    conversionStrategy: ConversionStrategyFactory::json(),
+    keyConversionStrategies: ['id' => ConversionStrategyFactory::httpGet()],
+);
+```
+
 ## Transformations and Custom Validation
 
 Chain `after()` and `validate()` on any type:

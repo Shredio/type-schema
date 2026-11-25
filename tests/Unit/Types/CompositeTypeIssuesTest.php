@@ -5,7 +5,7 @@ namespace Tests\Unit\Types;
 use Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Shredio\TypeSchema\Config\TypeConfig;
-use Shredio\TypeSchema\Config\TypeHierarchyConfig;
+use Shredio\TypeSchema\Context\TypeContext;
 use Shredio\TypeSchema\Conversion\ConversionStrategyFactory;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\InvalidType;
@@ -15,6 +15,7 @@ use Shredio\TypeSchema\Result\Failure;
 use Shredio\TypeSchema\Result\Success;
 use Shredio\TypeSchema\Types\Type;
 use Shredio\TypeSchema\TypeSchema;
+use stdClass;
 use Tests\TestCase;
 
 /**
@@ -165,18 +166,97 @@ final class CompositeTypeIssuesTest extends TestCase
 		$this->assertSame(['x', 'y'], $this->paths($result->getNoticeReports()));
 	}
 
-	public function testShapeUsesNestedConfigForOptionalAndRestKeys(): void
+	public function testShapeUsesKeyConversionStrategiesForRequiredOptionalAndRestKeys(): void
 	{
 		$t = TypeSchema::get();
-		$lenient = new TypeConfig(ConversionStrategyFactory::lenient());
-		$config = new TypeConfig(hierarchyConfig: TypeHierarchyConfig::fromArray(['opt' => $lenient, 'rest' => $lenient]));
-		$type = $t->arrayShape(['a' => $t->int(), 'opt' => $t->optional($t->int())], rest: $t->int());
+		$lenient = ConversionStrategyFactory::lenient();
+		$config = new TypeConfig(keyConversionStrategies: ['req' => $lenient, 'opt' => $lenient, 'rest' => $lenient]);
+		$type = $t->arrayShape(['a' => $t->int(), 'req' => $t->int(), 'opt' => $t->optional($t->int())], rest: $t->int());
 
-		$result = $this->getProcessor()->parse(['a' => 1, 'opt' => '2', 'rest' => '3'], $type, $config);
+		$result = $this->getProcessor()->parse(['a' => 1, 'req' => '2', 'opt' => '3', 'rest' => '4'], $type, $config);
 		$this->assertInstanceOf(Success::class, $result);
-		$this->assertSame(['a' => 1, 'opt' => 2, 'rest' => 3], $result->value);
+		$this->assertSame(['a' => 1, 'req' => 2, 'opt' => 3, 'rest' => 4], $result->value);
 
-		$this->assertSame(['a'], $this->paths($this->parseFailure($type, ['a' => '1', 'opt' => '2'], config: $config)->getReports()));
+		$failure = $this->parseFailure($type, ['a' => '1', 'req' => '2', 'other' => '5'], collectErrors: true, config: $config);
+		$this->assertSame(['a', 'other'], $this->paths($failure->getReports()));
+	}
+
+	public function testKeyConversionStrategiesDoNotReachNestedShapes(): void
+	{
+		$t = TypeSchema::get();
+		$config = new TypeConfig(keyConversionStrategies: ['id' => ConversionStrategyFactory::lenient()]);
+		$type = $t->arrayShape([
+			'id' => $t->int(),
+			'child' => $t->arrayShape(['id' => $t->int()]),
+			'items' => $t->list($t->arrayShape(['id' => $t->int()])),
+		]);
+
+		$failure = $this->parseFailure(
+			$type,
+			['id' => '1', 'child' => ['id' => '2'], 'items' => [['id' => '3']]],
+			collectErrors: true,
+			config: $config,
+		);
+
+		$this->assertSame(['child.id', 'items.[0].id'], $this->paths($failure->getReports()));
+	}
+
+	public function testKeyConversionStrategyAppliesToTheWholeValueOfTheKey(): void
+	{
+		$t = TypeSchema::get();
+		$config = new TypeConfig(keyConversionStrategies: ['child' => ConversionStrategyFactory::lenient()]);
+		$type = $t->arrayShape([
+			'child' => $t->arrayShape(['id' => $t->int(), 'ids' => $t->list($t->int())]),
+		]);
+
+		$result = $this->getProcessor()->parse(['child' => ['id' => '1', 'ids' => ['2']]], $type, $config);
+
+		$this->assertInstanceOf(Success::class, $result);
+		$this->assertSame(['child' => ['id' => 1, 'ids' => [2]]], $result->value);
+	}
+
+	public function testKeyConversionStrategiesApplyToEveryShapeOfAList(): void
+	{
+		$t = TypeSchema::get();
+		$config = new TypeConfig(keyConversionStrategies: ['id' => ConversionStrategyFactory::lenient()]);
+		$type = $t->list($t->arrayShape(['id' => $t->int(), 'count' => $t->int()]));
+
+		$result = $this->getProcessor()->parse([['id' => '1', 'count' => 1], ['id' => '2', 'count' => 2]], $type, $config);
+		$this->assertInstanceOf(Success::class, $result);
+		$this->assertSame([['id' => 1, 'count' => 1], ['id' => 2, 'count' => 2]], $result->value);
+
+		$failure = $this->parseFailure($type, [['id' => '1', 'count' => '1']], config: $config);
+		$this->assertSame(['[0].count'], $this->paths($failure->getReports()));
+	}
+
+	public function testKeyWithOwnConversionStrategyKeepsOptionsAndErrorCollecting(): void
+	{
+		$t = TypeSchema::get();
+		$option = new stdClass();
+		$seenOptions = [];
+		$probe = $t->arrayShape(['a' => $t->int(), 'b' => $t->int()])->validate(
+			static function (mixed $value, TypeContext $context) use (&$seenOptions): null {
+				$seenOptions[] = $context->getOption(stdClass::class);
+
+				return null;
+			},
+		);
+		$config = new TypeConfig(
+			options: [stdClass::class => $option],
+			keyConversionStrategies: ['own' => ConversionStrategyFactory::lenient()],
+		);
+
+		$result = $this->getProcessor()->parse(['own' => ['a' => '1', 'b' => '2']], $t->arrayShape(['own' => $probe]), $config);
+		$this->assertInstanceOf(Success::class, $result);
+		$this->assertSame([$option], $seenOptions);
+
+		$failure = $this->parseFailure(
+			$t->arrayShape(['own' => $t->arrayShape(['a' => $t->int(), 'b' => $t->int()])]),
+			['own' => ['a' => 'x', 'b' => 'y']],
+			collectErrors: true,
+			config: $config,
+		);
+		$this->assertSame(['own.a', 'own.b'], $this->paths($failure->getReports()));
 	}
 
 	/**

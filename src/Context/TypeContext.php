@@ -2,7 +2,6 @@
 
 namespace Shredio\TypeSchema\Context;
 
-use Shredio\TypeSchema\Config\TypeHierarchyConfig;
 use Shredio\TypeSchema\Conversion\ConversionStrategy;
 use Shredio\TypeSchema\Mapper\ClassMapperProvider;
 
@@ -11,13 +10,15 @@ final readonly class TypeContext
 
 	/**
 	 * @param array<class-string, object> $options
+	 * @param array<array-key, ConversionStrategy> $keyConversionStrategies conversion strategies of single keys of the
+	 *     next array shape, which hands its values a context without them
 	 */
 	public function __construct(
 		public ConversionStrategy $conversionStrategy,
 		public ClassMapperProvider $classMapperProvider,
-		public ?TypeHierarchyConfig $hierarchyConfig = null,
 		private array $options = [],
 		public bool $collectErrors = false,
+		public array $keyConversionStrategies = [],
 	)
 	{
 	}
@@ -27,9 +28,9 @@ final readonly class TypeContext
 		return new self(
 			$conversionStrategy,
 			$this->classMapperProvider,
-			$this->hierarchyConfig,
 			$this->options,
 			$this->collectErrors,
+			$this->keyConversionStrategies,
 		);
 	}
 
@@ -38,10 +39,44 @@ final readonly class TypeContext
 		return new self(
 			$this->conversionStrategy,
 			$classMapperProvider,
-			$this->hierarchyConfig,
+			$this->options,
+			$this->collectErrors,
+			$this->keyConversionStrategies,
+		);
+	}
+
+	public function withoutKeyConversionStrategies(): TypeContext
+	{
+		if ($this->keyConversionStrategies === []) {
+			return $this;
+		}
+
+		return new self(
+			$this->conversionStrategy,
+			$this->classMapperProvider,
 			$this->options,
 			$this->collectErrors,
 		);
+	}
+
+	/**
+	 * Contexts of the keys that have their own conversion strategy, each of them without the key strategies.
+	 *
+	 * @return array<array-key, TypeContext>
+	 */
+	public function createKeyContexts(): array
+	{
+		$contexts = [];
+		foreach ($this->keyConversionStrategies as $key => $conversionStrategy) {
+			$contexts[$key] = new self(
+				$conversionStrategy,
+				$this->classMapperProvider,
+				$this->options,
+				$this->collectErrors,
+			);
+		}
+
+		return $contexts;
 	}
 
 	/**
@@ -53,39 +88,6 @@ final readonly class TypeContext
 	{
 		/** @var TOption|null */
 		return $this->options[$className] ?? null;
-	}
-
-	/**
-	 * @return array<string, TypeContext>
-	 */
-	public function getNestedContexts(): array
-	{
-		if ($this->hierarchyConfig === null) {
-			return [];
-		}
-
-		$contexts = [];
-		foreach ($this->hierarchyConfig->configs as $key => $childConfig) {
-			if ($childConfig instanceof TypeHierarchyConfig) {
-				$contexts[$key] = new self(
-					$this->conversionStrategy,
-					$this->classMapperProvider,
-					$childConfig,
-					$this->options,
-					$this->collectErrors,
-				);
-			} else {
-				$contexts[$key] = new self(
-					$childConfig->conversionStrategy ?? $this->conversionStrategy,
-					$this->classMapperProvider,
-					null,
-					$childConfig->options,
-					$this->collectErrors,
-				);
-			}
-		}
-
-		return $contexts;
 	}
 
 }

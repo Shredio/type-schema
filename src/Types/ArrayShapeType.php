@@ -68,7 +68,13 @@ final readonly class ArrayShapeType extends Type
 
 		$return = [];
 		$issues = null;
-		$nestedContexts = $context->getNestedContexts();
+		$keyContexts = null;
+		if ($context->keyConversionStrategies !== []) {
+			// the key strategies belong to this shape only, the shapes nested in it must not see them
+			$keyContexts = $context->createKeyContexts();
+			$context = $context->withoutKeyConversionStrategies();
+		}
+
 		$parsedRequiredKeys = 0;
 		foreach ($this->required as $key => $type) {
 			if (!array_key_exists($key, $value)) {
@@ -82,7 +88,7 @@ final readonly class ArrayShapeType extends Type
 			}
 
 			$parsedRequiredKeys++;
-			$ret = $type->parse($value[$key], $nestedContexts[$key] ?? $context);
+			$ret = $type->parse($value[$key], $keyContexts === null ? $context : ($keyContexts[$key] ?? $context));
 			if ($ret instanceof Failure) {
 				$issues ??= new IssueCollector();
 				$issues->addChild($ret, $key, IdentifiedPath::create($this->identifier, $return));
@@ -117,7 +123,7 @@ final readonly class ArrayShapeType extends Type
 				continue;
 			}
 
-			$ret = $type->parse($val, $nestedContexts[$key] ?? $context);
+			$ret = $type->parse($val, $keyContexts === null ? $context : ($keyContexts[$key] ?? $context));
 			if ($ret instanceof Failure) {
 				$issues ??= new IssueCollector();
 				$issues->addChild($ret, $key, IdentifiedPath::create($this->identifier, $return));

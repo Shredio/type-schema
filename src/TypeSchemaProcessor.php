@@ -110,7 +110,6 @@ final readonly class TypeSchemaProcessor
 			$context = new TypeContext(
 				$this->conversionStrategy,
 				$this->classMapperProvider,
-				null,
 				$this->defaultOptions,
 				$collectErrors,
 			);
@@ -118,9 +117,9 @@ final readonly class TypeSchemaProcessor
 			$context = new TypeContext(
 				$config->conversionStrategy ?? $this->conversionStrategy,
 				$config->classMapperProvider ?? $this->classMapperProvider,
-				$config->hierarchyConfig,
 				array_merge($this->defaultOptions, $config->options),
 				$collectErrors,
+				$config->keyConversionStrategies,
 			);
 		}
 
