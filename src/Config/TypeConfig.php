@@ -45,11 +45,11 @@ readonly class TypeConfig
 		);
 	}
 
-	public function withObjectMapperProvider(?ClassMapperProvider $objectMapperProvider): TypeConfig
+	public function withClassMapperProvider(?ClassMapperProvider $classMapperProvider): TypeConfig
 	{
 		return new self(
 			$this->conversionStrategy,
-			$objectMapperProvider,
+			$classMapperProvider,
 			$this->options,
 			$this->keyConversionStrategies,
 		);

@@ -47,7 +47,7 @@ final class TypeConfigTest extends TestCase
 		$this->assertSame($keyConversionStrategies, $withStrategy->keyConversionStrategies);
 
 		$otherProvider = new RegistryClassMapperProvider([]);
-		$withProvider = $config->withObjectMapperProvider($otherProvider);
+		$withProvider = $config->withClassMapperProvider($otherProvider);
 		$this->assertSame(ConversionStrategyFactory::strict(), $withProvider->conversionStrategy);
 		$this->assertSame($otherProvider, $withProvider->classMapperProvider);
 		$this->assertSame([stdClass::class => $option], $withProvider->options);
