@@ -2,6 +2,9 @@
 
 namespace Tests\Unit\Validation\TypeSystem;
 
+use PHPStan\PhpDocParser\Ast\Type\FullyQualifiedNameNode;
+use PHPStan\PhpDocParser\Ast\Type\GenericTypeNode;
+use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use PHPStan\PhpDocParser\Lexer\Lexer;
 use PHPStan\PhpDocParser\Parser\ConstExprParser;
@@ -101,6 +104,17 @@ final class TypeNodeHelperTest extends TestCase
 
 		$this->assertSame([Box::class], array_keys($superTypes));
 		$this->assertSame(sprintf('%s<int>', Box::class), (string) $superTypes[Box::class]);
+	}
+
+	public function testGenericTypeNamedByNameNodeIsReadLikeIdentifier(): void
+	{
+		$type = new GenericTypeNode(new FullyQualifiedNameNode(ListBox::class), [new IdentifierTypeNode('int')]);
+
+		$superTypes = TypeNodeHelper::getGenericTypeSuperTypes($type);
+
+		$this->assertSame([Box::class], array_keys($superTypes));
+		$this->assertSame(sprintf('%s<int>', Box::class), (string) $superTypes[Box::class]);
+		$this->assertTrue(TypeNodeHelper::isSubTypeOf($type, $this->parse(sprintf('%s<int>', Box::class))));
 	}
 
 	public function testGenericDefinitionResolvesBoundsFromPhpDoc(): void

@@ -387,10 +387,10 @@ final class TypeNodeHelper
 				if (
 					$a instanceof GenericTypeNode
 					&& $b instanceof GenericTypeNode
-					&& self::isSubTypeOf($b->type, $a->type)
+					&& self::isSubTypeOf(self::getGenericTypeIdentifier($b), self::getGenericTypeIdentifier($a))
 				) {
-					$typeDef = self::getGenericTypeDefinition($b->type);
-					$downCastedType = self::downCast($a, $b->type->name);
+					$typeDef = self::getGenericTypeDefinition(self::getGenericTypeIdentifier($b));
+					$downCastedType = self::downCast($a, self::getGenericTypeName($b));
 
 					$intersectedParameters = [];
 					$intersectedParameterMapping = [];
@@ -469,7 +469,7 @@ final class TypeNodeHelper
 			if (!self::isKeyword($b)) {
 				return match (true) {
 					$a instanceof IdentifierTypeNode => $a->name === $b->name || is_a($a->name, $b->name, true),
-					$a instanceof GenericTypeNode => is_a($a->type->name, $b->name, true),
+					$a instanceof GenericTypeNode => is_a(self::getGenericTypeName($a), $b->name, true),
 					default => false,
 				};
 			}
@@ -479,7 +479,7 @@ final class TypeNodeHelper
 					$a instanceof ArrayTypeNode => true,
 					$a instanceof ArrayShapeNode => true,
 					$a instanceof IdentifierTypeNode => in_array($a->name, ['array', 'list', 'non-empty-list'], true),
-					$a instanceof GenericTypeNode => in_array($a->type->name, ['array', 'list', 'non-empty-list'], true),
+					$a instanceof GenericTypeNode => in_array(self::getGenericTypeName($a), ['array', 'list', 'non-empty-list'], true),
 					default => false,
 				},
 
@@ -516,7 +516,7 @@ final class TypeNodeHelper
 
 				'int' => match (true) {
 					$a instanceof IdentifierTypeNode => $a->name === 'int',
-					$a instanceof GenericTypeNode => $a->type->name === 'int',
+					$a instanceof GenericTypeNode => self::getGenericTypeName($a) === 'int',
 					$a instanceof ConstTypeNode => match (true) {
 						$a->constExpr instanceof ConstExprIntegerNode => true,
 						$a->constExpr instanceof ConstFetchNode => is_int(constant((string) $a->constExpr)),
@@ -528,7 +528,7 @@ final class TypeNodeHelper
 				'list' => match (true) {
 					$a instanceof ArrayShapeNode => self::arrayAll($a->items, static fn (ArrayShapeItemNode $item, int $idx) => self::getArrayShapeKey($item) === (string) $idx),
 					$a instanceof IdentifierTypeNode => $a->name === 'list' || $a->name === 'non-empty-list',
-					$a instanceof GenericTypeNode => $a->type->name === 'list' || $a->type->name === 'non-empty-list',
+					$a instanceof GenericTypeNode => self::getGenericTypeName($a) === 'list' || self::getGenericTypeName($a) === 'non-empty-list',
 					default => false,
 				},
 
@@ -540,7 +540,7 @@ final class TypeNodeHelper
 					$a instanceof ArrayShapeNode => self::arrayAll($a->items, static fn (ArrayShapeItemNode $item, int $idx) => self::getArrayShapeKey($item) === (string) $idx)
 													&& self::arrayAny($a->items, static fn (ArrayShapeItemNode $item) => !$item->optional),
 					$a instanceof IdentifierTypeNode => $a->name === 'non-empty-list',
-					$a instanceof GenericTypeNode => $a->type->name === 'non-empty-list',
+					$a instanceof GenericTypeNode => self::getGenericTypeName($a) === 'non-empty-list',
 					default => false,
 				},
 
@@ -557,7 +557,7 @@ final class TypeNodeHelper
 				'object' => match (true) {
 					$a instanceof ObjectShapeNode => true,
 					$a instanceof IdentifierTypeNode => $a->name === 'object' || !self::isKeyword($a),
-					$a instanceof GenericTypeNode => !self::isKeyword($a->type),
+					$a instanceof GenericTypeNode => !self::isKeyword(self::getGenericTypeIdentifier($a)),
 					default => false,
 				},
 
@@ -590,7 +590,7 @@ final class TypeNodeHelper
 		}
 
 		if ($b instanceof GenericTypeNode) {
-			if ($b->type->name === 'int' && count($b->genericTypes) === 2) {
+			if (self::getGenericTypeName($b) === 'int' && count($b->genericTypes) === 2) {
 				$bLowerBound = self::resolveIntegerBoundary($b->genericTypes[0], 'min', PHP_INT_MIN);
 				$bUpperBound = self::resolveIntegerBoundary($b->genericTypes[1], 'max', PHP_INT_MAX);
 
@@ -686,7 +686,7 @@ final class TypeNodeHelper
 		}
 
 		if ($type instanceof GenericTypeNode) {
-			if (strcasecmp($type->type->name, $typeName) === 0) {
+			if (strcasecmp(self::getGenericTypeName($type), $typeName) === 0) {
 				return self::getGenericTypeParameter($type, $parameter);
 			}
 
@@ -708,10 +708,10 @@ final class TypeNodeHelper
 		string $targetTypeName,
 	): GenericTypeNode
 	{
-		$path = self::findDownCastPath($type->type->name, $targetTypeName);
+		$path = self::findDownCastPath(self::getGenericTypeName($type), $targetTypeName);
 
 		if ($path === null) {
-			throw new LogicException("Unable to downcast {$type->type->name} to {$targetTypeName}");
+			throw new LogicException(sprintf('Unable to downcast %s to %s', self::getGenericTypeName($type), $targetTypeName));
 		}
 
 		return self::downCastOverPath($type, $path);
@@ -757,7 +757,7 @@ final class TypeNodeHelper
 		$step = array_shift($path);
 		$targetTypeDef = self::getGenericTypeDefinition(new IdentifierTypeNode($step));
 
-		if (!isset($targetTypeDef->extends[$type->type->name])) {
+		if (!isset($targetTypeDef->extends[self::getGenericTypeName($type)])) {
 			throw new LogicException('Invalid downcast path');
 		}
 
@@ -765,7 +765,7 @@ final class TypeNodeHelper
 			return $parameter->default ?? $parameter->bound ?? new IdentifierTypeNode('mixed');
 		}, $targetTypeDef->parameters);
 
-		foreach ($targetTypeDef->extends[$type->type->name] as $sourceIndex => $typeOrIndex) {
+		foreach ($targetTypeDef->extends[self::getGenericTypeName($type)] as $sourceIndex => $typeOrIndex) {
 			if (is_int($typeOrIndex)) {
 				$targetTypeParameters[$typeOrIndex] = self::getGenericTypeParameter($type, $sourceIndex);
 			}
@@ -779,8 +779,8 @@ final class TypeNodeHelper
 		GenericTypeNode $b,
 	): bool
 	{
-		if (strcasecmp($a->type->name, $b->type->name) === 0) {
-			$typeDef = self::getGenericTypeDefinition($a->type);
+		if (strcasecmp(self::getGenericTypeName($a), self::getGenericTypeName($b)) === 0) {
+			$typeDef = self::getGenericTypeDefinition(self::getGenericTypeIdentifier($a));
 			return self::arrayAll($typeDef->parameters, static function (GenericTypeParameter $parameter, int $idx) use ($a, $b): bool {
 				$genericTypeA = self::getGenericTypeParameter($a, $idx);
 				$genericTypeB = self::getGenericTypeParameter($b, $idx);
@@ -803,7 +803,7 @@ final class TypeNodeHelper
 	 */
 	public static function getGenericTypeSuperTypes(GenericTypeNode $type): array
 	{
-		$typeDef = self::getGenericTypeDefinition($type->type);
+		$typeDef = self::getGenericTypeDefinition(self::getGenericTypeIdentifier($type));
 
 		$superTypes = [];
 		foreach ($typeDef->extends as $superTypeName => $mapping) {
@@ -820,7 +820,7 @@ final class TypeNodeHelper
 		int $index,
 	): TypeNode
 	{
-		$typeDef = self::getGenericTypeDefinition($type->type);
+		$typeDef = self::getGenericTypeDefinition(self::getGenericTypeIdentifier($type));
 
 		if (!isset($typeDef->parameters[$index])) {
 			throw new LogicException("Generic type {$type->type} has no parameter at index {$index}");
@@ -913,6 +913,22 @@ final class TypeNodeHelper
 		};
 	}
 
+	/**
+	 * The parser writes the name of a generic type as an identifier, a name node comes only from tools that turn
+	 * a resolved type back into a PHPDoc node.
+	 */
+	private static function getGenericTypeIdentifier(GenericTypeNode $type): IdentifierTypeNode
+	{
+		$name = $type->type;
+
+		return $name instanceof IdentifierTypeNode ? $name : new IdentifierTypeNode($name->toString());
+	}
+
+	private static function getGenericTypeName(GenericTypeNode $type): string
+	{
+		return self::getGenericTypeIdentifier($type)->name;
+	}
+
 	private static function getGenericTypeDefinitionFromPhpDoc(string $className): GenericTypeDefinition
 	{
 		if (!class_exists($className) && !interface_exists($className)) {
@@ -957,7 +973,7 @@ final class TypeNodeHelper
 		foreach ($phpDocNode->children as $node) {
 			if ($node instanceof PhpDocTagNode && ($node->value instanceof ImplementsTagValueNode || $node->value instanceof ExtendsTagValueNode)) {
 				self::resolveClassKeywords($node->value->type, $classReflection, array_keys($genericParameters));
-				$extends[$node->value->type->type->name] = array_values(
+				$extends[self::getGenericTypeName($node->value->type)] = array_values(
 					array_map(static function (TypeNode $type) use ($genericParameterOffsets): TypeNode|int {
 						return $type instanceof IdentifierTypeNode && isset($genericParameterOffsets[$type->name])
 							? $genericParameterOffsets[$type->name]
@@ -1304,7 +1320,7 @@ final class TypeNodeHelper
 
 		if ($type instanceof GenericTypeNode) {
 			if (
-				strtolower($type->type->name) === 'int'
+				strtolower(self::getGenericTypeName($type)) === 'int'
 				&& count($type->genericTypes) === 2
 				&& $type->genericTypes[0] instanceof IdentifierTypeNode
 				&& $type->genericTypes[1] instanceof IdentifierTypeNode
@@ -1314,8 +1330,8 @@ final class TypeNodeHelper
 				return new IdentifierTypeNode('int');
 			}
 
-			if (self::isKeyword($type->type)) {
-				return new GenericTypeNode(new IdentifierTypeNode(strtolower($type->type->name)), $type->genericTypes);
+			if (self::isKeyword(self::getGenericTypeIdentifier($type))) {
+				return new GenericTypeNode(new IdentifierTypeNode(strtolower(self::getGenericTypeName($type))), $type->genericTypes);
 			}
 		}
 
