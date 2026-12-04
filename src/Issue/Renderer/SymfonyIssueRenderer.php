@@ -3,7 +3,6 @@
 namespace Shredio\TypeSchema\Issue\Renderer;
 
 use Shredio\TypeSchema\Exception\LogicException;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\CustomIssue;
 use Shredio\TypeSchema\Issue\EmptyValue;
@@ -70,17 +69,9 @@ final readonly class SymfonyIssueRenderer implements IssueRenderer
 		}
 
 		return match ($issue->decision) {
-			RangeExclusiveDecision::ShouldBeGreater => $this->translate(
-				'This value should be greater than {{ compared_value }}.',
-				['{{ compared_value }}' => $range->getMin()],
-			),
 			RangeInclusiveDecision::ShouldBeGreaterOrEqual => $this->translate(
 				'This value should be greater than or equal to {{ compared_value }}.',
 				['{{ compared_value }}' => $range->getMin()],
-			),
-			RangeExclusiveDecision::ShouldBeLess => $this->translate(
-				'This value should be less than {{ compared_value }}.',
-				['{{ compared_value }}' => $range->getMax()],
 			),
 			RangeInclusiveDecision::ShouldBeLessOrEqual => $this->translate(
 				'This value should be less than or equal to {{ compared_value }}.',

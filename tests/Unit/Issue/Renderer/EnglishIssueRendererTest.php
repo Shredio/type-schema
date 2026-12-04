@@ -8,9 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shredio\TypeSchema\Context\TypeDefinition;
-use Shredio\TypeSchema\Helper\NumberExclusiveRange;
 use Shredio\TypeSchema\Helper\NumberInclusiveRange;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\CustomIssue;
 use Shredio\TypeSchema\Issue\EmptyValue;
@@ -61,10 +59,6 @@ final class EnglishIssueRendererTest extends TestCase
 			new NumberOutOfRange(11, NumberInclusiveRange::fromInts(max: 10), RangeInclusiveDecision::ShouldBeLessOrEqual),
 			'Must be at most 10.',
 		];
-		yield 'number greater' => [
-			new NumberOutOfRange(-1, NumberExclusiveRange::fromInts(0), RangeExclusiveDecision::ShouldBeGreater),
-			'Must be greater than 0.',
-		];
 		yield 'number exact' => [
 			new NumberOutOfRange(1, NumberInclusiveRange::exactInt(2), RangeInclusiveDecision::ShouldBeGreaterOrEqual),
 			'Must be equal to 2.',
@@ -93,10 +87,6 @@ final class EnglishIssueRendererTest extends TestCase
 			new ItemCountOutOfRange(2, NumberInclusiveRange::fromInts(max: 1), RangeInclusiveDecision::ShouldBeLessOrEqual),
 			'Must contain at most 1 item.',
 		];
-		yield 'number less' => [
-			new NumberOutOfRange(10, NumberExclusiveRange::fromInts(max: 10), RangeExclusiveDecision::ShouldBeLess),
-			'Must be less than 10.',
-		];
 		yield 'number at least float' => [
 			new NumberOutOfRange(1.0, NumberInclusiveRange::fromFloats(min: 1.5), RangeInclusiveDecision::ShouldBeGreaterOrEqual),
 			'Must be at least 1.5.',
@@ -109,7 +99,6 @@ final class EnglishIssueRendererTest extends TestCase
 	public static function provideIssuesWithOkDecision(): iterable
 	{
 		yield 'number' => [new NumberOutOfRange(1, NumberInclusiveRange::fromInts(min: 0), RangeInclusiveDecision::Ok)];
-		yield 'exclusive number' => [new NumberOutOfRange(1, NumberExclusiveRange::fromInts(min: 0), RangeExclusiveDecision::Ok)];
 		yield 'item count' => [new ItemCountOutOfRange(1, NumberInclusiveRange::fromInts(min: 0), RangeInclusiveDecision::Ok)];
 	}
 

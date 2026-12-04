@@ -2,8 +2,7 @@
 
 namespace Shredio\TypeSchema\Issue;
 
-use Shredio\TypeSchema\Helper\NumberRange;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
+use Shredio\TypeSchema\Helper\NumberInclusiveRange;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\Renderer\DeveloperValidationMessageFactory;
 
@@ -12,8 +11,8 @@ final readonly class NumberOutOfRange extends Issue
 
 	public function __construct(
 		public mixed $value,
-		public NumberRange $range,
-		public RangeExclusiveDecision|RangeInclusiveDecision $decision,
+		public NumberInclusiveRange $range,
+		public RangeInclusiveDecision $decision,
 	)
 	{
 	}

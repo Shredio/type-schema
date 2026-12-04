@@ -17,14 +17,4 @@ enum RangeInclusiveDecision
 		return $this === self::Ok;
 	}
 
-	public function isExclusive(): bool
-	{
-		return false;
-	}
-
-	public function isInclusive(): bool
-	{
-		return true;
-	}
-
 }

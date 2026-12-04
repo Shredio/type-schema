@@ -3,7 +3,6 @@
 namespace Shredio\TypeSchema\Issue\Renderer;
 
 use Shredio\TypeSchema\Exception\LogicException;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\CustomIssue;
 use Shredio\TypeSchema\Issue\EmptyValue;
@@ -59,9 +58,7 @@ final readonly class EnglishIssueRenderer implements IssueRenderer
 		}
 
 		return match ($issue->decision) {
-			RangeExclusiveDecision::ShouldBeGreater => sprintf('Must be greater than %s.', $range->getMin()),
 			RangeInclusiveDecision::ShouldBeGreaterOrEqual => sprintf('Must be at least %s.', $range->getMin()),
-			RangeExclusiveDecision::ShouldBeLess => sprintf('Must be less than %s.', $range->getMax()),
 			RangeInclusiveDecision::ShouldBeLessOrEqual => sprintf('Must be at most %s.', $range->getMax()),
 			default => throw new LogicException(sprintf('Unknown range decision %s.', $issue->decision->name)),
 		};

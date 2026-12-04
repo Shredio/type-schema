@@ -8,9 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shredio\TypeSchema\Context\TypeDefinition;
-use Shredio\TypeSchema\Helper\NumberExclusiveRange;
 use Shredio\TypeSchema\Helper\NumberInclusiveRange;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 use Shredio\TypeSchema\Issue\CustomIssue;
 use Shredio\TypeSchema\Issue\EmptyValue;
@@ -56,14 +54,6 @@ final class SymfonyIssueRendererTest extends TestCase
 		yield 'number exact' => [
 			new NumberOutOfRange(1, NumberInclusiveRange::exactInt(2), RangeInclusiveDecision::ShouldBeGreaterOrEqual),
 			'This value should be equal to 2.',
-		];
-		yield 'number greater' => [
-			new NumberOutOfRange(0, NumberExclusiveRange::fromInts(min: 0), RangeExclusiveDecision::ShouldBeGreater),
-			'This value should be greater than 0.',
-		];
-		yield 'number less' => [
-			new NumberOutOfRange(10, NumberExclusiveRange::fromInts(max: 10), RangeExclusiveDecision::ShouldBeLess),
-			'This value should be less than 10.',
 		];
 		yield 'number at most' => [
 			new NumberOutOfRange(11, NumberInclusiveRange::fromInts(max: 10), RangeInclusiveDecision::ShouldBeLessOrEqual),

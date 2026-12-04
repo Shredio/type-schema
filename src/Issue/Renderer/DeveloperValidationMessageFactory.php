@@ -5,8 +5,6 @@ namespace Shredio\TypeSchema\Issue\Renderer;
 use DateTimeInterface;
 use Shredio\TypeSchema\Context\TypeDefinition;
 use Shredio\TypeSchema\Helper\NumberInclusiveRange;
-use Shredio\TypeSchema\Helper\NumberRange;
-use Shredio\TypeSchema\Helper\RangeExclusiveDecision;
 use Shredio\TypeSchema\Helper\RangeInclusiveDecision;
 
 final readonly class DeveloperValidationMessageFactory
@@ -73,8 +71,8 @@ final readonly class DeveloperValidationMessageFactory
 
 	public static function numberRangeDecision(
 		mixed $value,
-		NumberRange $range,
-		RangeExclusiveDecision|RangeInclusiveDecision $decision,
+		NumberInclusiveRange $range,
+		RangeInclusiveDecision $decision,
 	): string
 	{
 		return sprintf('Value %s is not in the expected range %s.', self::describeValue($value), $range->toString());

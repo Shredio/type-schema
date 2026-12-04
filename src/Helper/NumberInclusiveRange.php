@@ -9,9 +9,8 @@ use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 
 /**
  * @template TValue of int|float=int|float
- * @implements NumberRange<TValue>
  */
-final readonly class NumberInclusiveRange implements NumberRange
+final readonly class NumberInclusiveRange
 {
 
 	/**
@@ -88,16 +87,25 @@ final readonly class NumberInclusiveRange implements NumberRange
 		return new self($value, $value, true);
 	}
 
+	/**
+	 * @return TValue|null
+	 */
 	public function getMin(): int|float|null
 	{
 		return $this->min;
 	}
 
+	/**
+	 * @return TValue|null
+	 */
 	public function getMax(): int|float|null
 	{
 		return $this->max;
 	}
 
+	/**
+	 * @return TValue|null Exact value if min and max are equal, null otherwise
+	 */
 	public function getExactValue(): int|float|null
 	{
 		if ($this->exact) {
