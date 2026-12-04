@@ -4,6 +4,7 @@ namespace Shredio\TypeSchema\Types;
 
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use Shredio\TypeSchema\Context\TypeContext;
+use WeakMap;
 
 /**
  * @internal
@@ -17,8 +18,15 @@ final readonly class ContextType extends Type
 	private mixed $contextModifier;
 
 	/**
+	 * The items of a list are parsed with the same context, so the modified one is created once per list, not per item.
+	 *
+	 * @var WeakMap<TypeContext, TypeContext>
+	 */
+	private WeakMap $modifiedContexts;
+
+	/**
 	 * @param Type<T> $innerType
-	 * @param callable(TypeContext): TypeContext $contextModifier
+	 * @param callable(TypeContext): TypeContext $contextModifier must return the same context for the same input
 	 */
 	public function __construct(
 		private Type $innerType,
@@ -26,11 +34,12 @@ final readonly class ContextType extends Type
 	)
 	{
 		$this->contextModifier = $contextModifier;
+		$this->modifiedContexts = new WeakMap();
 	}
 
 	public function parse(mixed $valueToParse, TypeContext $context): mixed
 	{
-		return $this->innerType->parse($valueToParse, ($this->contextModifier)($context));
+		return $this->innerType->parse($valueToParse, $this->modifiedContexts[$context] ??= ($this->contextModifier)($context));
 	}
 
 	protected function getTypeNode(TypeContext $context): TypeNode

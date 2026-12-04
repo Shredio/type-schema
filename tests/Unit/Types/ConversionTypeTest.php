@@ -4,6 +4,7 @@ namespace Tests\Unit\Types;
 
 use Shredio\TypeSchema\Config\TypeConfig;
 use Shredio\TypeSchema\Conversion\ConversionStrategyFactory;
+use Shredio\TypeSchema\Conversion\Converter\Array\WrappingArrayConverter;
 use Shredio\TypeSchema\Conversion\Converter\Bool\LenientBoolConverter;
 use Shredio\TypeSchema\Conversion\Converter\Null\LenientNullConverter;
 use Shredio\TypeSchema\Conversion\Converter\Number\LenientNumberConverter;
@@ -147,6 +148,33 @@ final class ConversionTypeTest extends TestCase
 		self::assertSame('123', $result['name']);
 		self::assertSame(25, $result['age']);
 		self::assertTrue($result['active']);
+	}
+
+	public function testConversionIsResolvedAgainstTheStrategyOfEveryParse(): void
+	{
+		$t = TypeSchema::get();
+		$type = $t->list($t->arrayShape([
+			'count' => $t->int()->conversion(bool: new LenientBoolConverter()),
+		]));
+		$rows = [['count' => '1'], ['count' => '2']];
+
+		$lenient = $this->getProcessor()->parse($rows, $type, new TypeConfig(ConversionStrategyFactory::lenient()));
+		self::assertInstanceOf(Success::class, $lenient);
+		self::assertSame([['count' => 1], ['count' => 2]], $lenient->value);
+
+		self::assertInstanceOf(Failure::class, $this->getProcessor()->parse($rows, $type, new TypeConfig(ConversionStrategyFactory::strict())));
+
+		$lenientAgain = $this->getProcessor()->parse($rows, $type, new TypeConfig(ConversionStrategyFactory::lenient()));
+		self::assertInstanceOf(Success::class, $lenientAgain);
+		self::assertSame([['count' => 1], ['count' => 2]], $lenientAgain->value);
+	}
+
+	public function testArrayConversionWrapsSingleValue(): void
+	{
+		$t = TypeSchema::get();
+		$type = $t->list($t->string())->conversion(array: new WrappingArrayConverter());
+
+		self::assertSame(['single'], $this->validStrictParse($type, 'single'));
 	}
 
 	public function testConversionWithNullParametersKeepsDefaults(): void

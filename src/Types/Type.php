@@ -5,8 +5,7 @@ namespace Shredio\TypeSchema\Types;
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use Shredio\TypeSchema\Context\TypeContext;
 use Shredio\TypeSchema\Context\TypeDefinition;
-use Shredio\TypeSchema\Conversion\ConfigurableConversionStrategy;
-use Shredio\TypeSchema\Conversion\ConversionStrategyDelegator;
+use Shredio\TypeSchema\Conversion\ConverterOverridingConversionStrategy;
 use Shredio\TypeSchema\Conversion\Converter\Array\ArrayConverter;
 use Shredio\TypeSchema\Conversion\Converter\Bool\BoolConverter;
 use Shredio\TypeSchema\Conversion\Converter\Null\NullConverter;
@@ -72,16 +71,8 @@ abstract readonly class Type
 	): Type
 	{
 		return new ContextType($this, static fn (TypeContext $context): TypeContext => $context->withConversionStrategy(
-			new ConversionStrategyDelegator(
-				string: $string === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forString($string),
-				int: $int === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forNumber($int),
-				float: $float === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forNumber($float),
-				bool: $bool === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forBool($bool),
-				null: $null === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forNull($null),
-				array: $array === null ? $context->conversionStrategy : ConfigurableConversionStrategy::forArray($array),
-				object: $context->conversionStrategy,
-			)),
-		);
+			new ConverterOverridingConversionStrategy($context->conversionStrategy, $string, $int, $float, $bool, $null, $array),
+		));
 	}
 
 	/**
