@@ -8,7 +8,7 @@ use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 
 /**
- * @template TValue of int|float=int|float
+ * @template-covariant TValue of int|float=int|float
  */
 final readonly class NumberInclusiveRange
 {
@@ -115,9 +115,6 @@ final readonly class NumberInclusiveRange
 		return null;
 	}
 
-	/**
-	 * @param TValue $value
-	 */
 	public function decide(int|float $value): RangeInclusiveDecision
 	{
 		if ($this->min !== null) {
